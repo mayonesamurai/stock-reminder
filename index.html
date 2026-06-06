@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ストックリマインダー</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif;
+      background: #f5f5f5;
+      color: #333;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #fff;
+      padding: 16px 20px;
+      border-bottom: 1px solid #e0e0e0;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    header p {
+      font-size: 12px;
+      color: #999;
+      margin-top: 2px;
+    }
+
+    .item-list {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .item-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .item-card.danger {
+      border-left: 4px solid #ff3b30;
+    }
+
+    .item-card.warning {
+      border-left: 4px solid #ff9500;
+    }
+
+    .item-card.safe {
+      border-left: 4px solid #34c759;
+    }
+
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .item-name {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .item-badge {
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    .badge-danger { background: #ffe5e5; color: #ff3b30; }
+    .badge-warning { background: #fff3e0; color: #ff9500; }
+    .badge-safe { background: #e8f8ed; color: #34c759; }
+
+    .item-days {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .item-days span {
+      font-size: 14px;
+      font-weight: 400;
+      color: #999;
+    }
+
+    .item-meta {
+      font-size: 12px;
+      color: #999;
+      margin-bottom: 12px;
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: #007aff;
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #333;
+    }
+
+    .btn-amazon {
+      background: #ff9900;
+      color: #fff;
+    }
+
+    .fab {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: #007aff;
+      color: #fff;
+      font-size: 28px;
+      border: none;
+      box-shadow: 0 4px 12px rgba(0,122,255,0.4);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* モーダル */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 100;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #fff;
+      border-radius: 20px 20px 0 0;
+      padding: 24px 20px 40px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .modal h2 {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #e0e0e0;
+      border-radius: 10px;
+      font-size: 16px;
+      outline: none;
+    }
+
+    .form-group input:focus, .form-group select:focus {
+      border-color: #007aff;
+    }
+
+    .form-hint {
+      font-size: 12px;
+      color: #999;
+      margin-top: 4px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 20px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #999;
+    }
+
+    .empty-state p {
+      font-size: 15px;
+      margin-bottom: 8px;
+    }
+
+    .empty-state small {
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📦 ストックリマインダー</h1>
+  <p>消耗品の残り日数を管理する</p>
+</header>
+
+<div class="item-list" id="itemList">
+  <!-- カードはJSで生成 -->
+</div>
+
+<button class="fab" onclick="openAddModal()">＋</button>
+
+<!-- 追加・更新モーダル -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 id="modalTitle">商品を追加</h2>
+
+    <div class="form-group">
+      <label>商品名</label>
+      <input type="text" id="inputName" placeholder="例：コンタクトレンズ">
+    </div>
+
+    <div class="form-group">
+      <label>残り日数</label>
+      <input type="number" id="inputDays" placeholder="例：30" min="0">
+      <p class="form-hint">今使っているものが何日分残っていますか？</p>
+    </div>
+
+    <div class="form-group">
+      <label>通知タイミング（残り何日で通知するか）</label>
+      <select id="inputNotify">
+        <option value="3">3日前</option>
+        <option value="5" selected>5日前</option>
+        <option value="7">7日前</option>
+        <option value="10">10日前</option>
+        <option value="14">14日前</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>購入リンク（任意）</label>
+      <input type="text" id="inputUrl" placeholder="例：https://www.amazon.co.jp/dp/...">
+      <p class="form-hint">商品ページのURLを直接貼り付けられます</p>
+    </div>
+
+    <div class="form-group">
+      <label>Amazon検索キーワード（任意）</label>
+      <input type="text" id="inputAmazon" placeholder="例：コンタクトレンズ ワンデー">
+      <p class="form-hint">URLがない場合はキーワードでAmazon検索できます</p>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveItem()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let items = JSON.parse(localStorage.getItem('stockItems') || '[]');
+  let editingId = null;
+
+  function save() {
+    localStorage.setItem('stockItems', JSON.stringify(items));
+  }
+
+  function getDaysRemaining(item) {
+    const today = new Date().toDateString();
+    const registered = new Date(item.registeredAt).toDateString();
+    const diffDays = Math.floor((new Date() - new Date(item.registeredAt)) / (1000 * 60 * 60 * 24));
+    return Math.max(0, item.initialDays - diffDays);
+  }
+
+  function getStatus(days, notify) {
+    if (days <= notify / 2) return 'danger';
+    if (days <= notify) return 'warning';
+    return 'safe';
+  }
+
+  function getStatusLabel(days, notify) {
+    if (days <= notify / 2) return '要注文！';
+    if (days <= notify) return 'そろそろ';
+    return '余裕あり';
+  }
+
+  function render() {
+    const list = document.getElementById('itemList');
+
+    if (items.length === 0) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <p>まだ商品が登録されていません</p>
+          <small>＋ボタンから追加してみてください</small>
+        </div>`;
+      return;
+    }
+
+    // 残り日数が少ない順に並び替え
+    const sorted = [...items].sort((a, b) => getDaysRemaining(a) - getDaysRemaining(b));
+
+    list.innerHTML = sorted.map(item => {
+      const days = getDaysRemaining(item);
+      const status = getStatus(days, item.notify);
+      const label = getStatusLabel(days, item.notify);
+      const buyUrl = item.buyUrl || (item.amazonKeyword
+        ? `https://www.amazon.co.jp/s?k=${encodeURIComponent(item.amazonKeyword)}`
+        : null);
+
+      return `
+        <div class="item-card ${status}">
+          <div class="item-header">
+            <span class="item-name">${item.name}</span>
+            <span class="item-badge badge-${status}">${label}</span>
+          </div>
+          <div class="item-days">${days}<span> 日分</span></div>
+          <div class="item-meta">通知タイミング：残り${item.notify}日</div>
+          <div class="item-actions">
+            <button class="btn btn-secondary" onclick="openEditModal('${item.id}')">更新</button>
+            ${buyUrl ? `<a class="btn btn-amazon" href="${buyUrl}" target="_blank">購入する</a>` : ''}
+            <button class="btn btn-secondary" onclick="deleteItem('${item.id}')">削除</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function openAddModal() {
+    editingId = null;
+    document.getElementById('modalTitle').textContent = '商品を追加';
+    document.getElementById('inputName').value = '';
+    document.getElementById('inputDays').value = '';
+    document.getElementById('inputNotify').value = '5';
+    document.getElementById('inputUrl').value = '';
+    document.getElementById('inputAmazon').value = '';
+    document.getElementById('modalOverlay').classList.add('open');
+  }
+
+  function openEditModal(id) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    editingId = id;
+    document.getElementById('modalTitle').textContent = '残り日数を更新';
+    document.getElementById('inputName').value = item.name;
+    document.getElementById('inputDays').value = getDaysRemaining(item);
+    document.getElementById('inputNotify').value = item.notify;
+    document.getElementById('inputUrl').value = item.buyUrl || '';
+    document.getElementById('inputAmazon').value = item.amazonKeyword || '';
+    document.getElementById('modalOverlay').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+
+  function saveItem() {
+    const name = document.getElementById('inputName').value.trim();
+    const days = parseInt(document.getElementById('inputDays').value);
+    const notify = parseInt(document.getElementById('inputNotify').value);
+    let buyUrl = document.getElementById('inputUrl').value.trim();
+    if (buyUrl && !/^https?:\/\//i.test(buyUrl)) buyUrl = 'https://' + buyUrl;
+    const amazonKeyword = document.getElementById('inputAmazon').value.trim();
+
+    if (!name || isNaN(days)) {
+      alert('商品名と残り日数を入力してください');
+      return;
+    }
+
+    if (editingId) {
+      const idx = items.findIndex(i => i.id === editingId);
+      items[idx] = { ...items[idx], name, initialDays: days, notify, buyUrl, amazonKeyword, registeredAt: new Date().toISOString() };
+    } else {
+      items.push({
+        id: Date.now().toString(),
+        name,
+        initialDays: days,
+        notify,
+        buyUrl,
+        amazonKeyword,
+        registeredAt: new Date().toISOString()
+      });
+    }
+
+    save();
+    render();
+    closeModal();
+  }
+
+  function deleteItem(id) {
+    if (!confirm('削除しますか？')) return;
+    items = items.filter(i => i.id !== id);
+    save();
+    render();
+  }
+
+  // モーダル外クリックで閉じる
+  document.getElementById('modalOverlay').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  render();
+</script>
+</body>
+</html>
